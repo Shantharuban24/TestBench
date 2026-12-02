@@ -65,18 +65,18 @@ const PRIORITY_RANK: Record<Priority, number> = {
 };
 
 const STATUS_SELECT_STYLE: Record<TestCaseStatus, string> = {
-  Draft: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  Ready: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-300',
-  Pass: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-300',
-  Fail: 'bg-rose-500/10 text-rose-700 border-rose-500/30 dark:text-rose-300',
-  Blocked: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-300',
+  Draft: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
+  Ready: 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800',
+  Pass: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800',
+  Fail: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800',
+  Blocked: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
 };
 
 const PRIORITY_SELECT_STYLE: Record<Priority, string> = {
-  Critical: 'bg-rose-500/10 text-rose-700 border-rose-500/30 dark:text-rose-300',
-  High: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-300',
-  Medium: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-300',
-  Low: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  Critical: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800',
+  High: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
+  Medium: 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800',
+  Low: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
 };
 
 interface SmartTestCaseGeneratorProps {
