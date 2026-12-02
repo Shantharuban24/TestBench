@@ -115,4 +115,24 @@ test.describe('TestBench Critical E2E Workflows', () => {
     await page.getByRole('button', { name: /4\. Automation Readiness/i }).click();
     await expect(page.getByText(/High Automation ROI/i)).toBeVisible();
   });
+
+  test('Design Mode vs Execution Mode with Actual Result, Fail, and Log Bug', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Design Mode/i })).toBeVisible();
+
+    // Switch to Execution Mode
+    await page.getByRole('button', { name: /Execution Mode/i }).click();
+    await expect(page.getByText(/Pass Rate/i)).toBeVisible();
+
+    // Enter Actual Result & set Status to Fail
+    const actualInput = page.getByPlaceholder('Enter actual result...').first();
+    await actualInput.fill('Server returned 500 Internal Server Error');
+    const statusSelect = page.locator('tbody tr').first().locator('select').nth(1);
+    await statusSelect.selectOption('Fail');
+
+    // Click Log Bug -> navigates to Bug Report Studio pre-filled
+    await page.getByRole('button', { name: /Log Bug/i }).first().click();
+    await expect(page.getByRole('heading', { name: /Bug Report Studio/i })).toBeVisible();
+    await expect(page.getByText('Server returned 500 Internal Server Error').first()).toBeVisible();
+  });
 });

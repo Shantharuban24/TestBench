@@ -58,6 +58,9 @@ export interface GeneratedTestCase {
   status: TestCaseStatus;
   tags: string[];
   assignee: string;
+  actualResult?: string;
+  defectId?: string;
+  executedAt?: string;
 }
 
 export type BugSeverity = 'Blocker' | 'Critical' | 'Major' | 'Minor' | 'Trivial';

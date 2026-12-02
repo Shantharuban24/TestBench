@@ -20,6 +20,9 @@ import {
   Layers,
   FileSpreadsheet,
   FileText,
+  Bug,
+  PlayCircle,
+  PenTool,
 } from 'lucide-react';
 import {
   GeneratedTestCase,
@@ -87,6 +90,7 @@ interface SmartTestCaseGeneratorProps {
   linkedTestCaseIds: Set<string>;
   onSendToRtm: (tc: GeneratedTestCase) => void;
   onUnlinkFromRtm: (testCaseId: string) => void;
+  onLogBug?: (tc: GeneratedTestCase, suiteName: string) => void;
 }
 
 export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
@@ -97,7 +101,9 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
   linkedTestCaseIds,
   onSendToRtm,
   onUnlinkFromRtm,
+  onLogBug,
 }) => {
+  const [workbenchMode, setWorkbenchMode] = useState<'design' | 'execution'>('design');
   const [input, setInput] = useState<TestCaseInput>(TEST_CASE_PRESETS[0].data);
   const [briefOpen, setBriefOpen] = useState(false);
   const [activeSuiteId, setActiveSuiteId] = useState<string>('ALL');
@@ -163,11 +169,18 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       activeSuiteId === 'ALL'
         ? testCases
         : testCases.filter((c) => c.suiteId === activeSuiteId);
+    const pass = scope.filter((c) => c.status === 'Pass').length;
+    const fail = scope.filter((c) => c.status === 'Fail').length;
+    const blocked = scope.filter((c) => c.status === 'Blocked').length;
+    const executed = pass + fail + blocked;
     return {
       total: scope.length,
       ready: scope.filter((c) => c.status === 'Ready').length,
-      pass: scope.filter((c) => c.status === 'Pass').length,
-      fail: scope.filter((c) => c.status === 'Fail').length,
+      pass,
+      fail,
+      blocked,
+      remaining: scope.length - executed,
+      passRate: executed === 0 ? 0 : Math.round((pass / executed) * 100),
     };
   }, [testCases, activeSuiteId]);
 
@@ -228,7 +241,20 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
   };
 
   const updateCaseField = (id: string, patch: Partial<GeneratedTestCase>) => {
-    setTestCases((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    setTestCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== id) return c;
+        const next: GeneratedTestCase = { ...c, ...patch };
+        if (patch.status) {
+          if (['Pass', 'Fail', 'Blocked'].includes(patch.status)) {
+            next.executedAt = new Date().toISOString();
+          } else {
+            next.executedAt = undefined;
+          }
+        }
+        return next;
+      })
+    );
   };
 
   const handleDuplicate = (tc: GeneratedTestCase) => {
@@ -323,6 +349,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
   };
 
   const buildExportTable = () => {
+    const isExec = workbenchMode === 'execution';
     const headers = [
       'Suite',
       'Scenario ID',
@@ -334,9 +361,10 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       'Test Steps',
       'Test Data',
       'Expected Result',
+      ...(isExec ? ['Actual Result', 'Execution Status', 'Defect ID', 'Executed At'] : []),
       'Priority',
       'Test Type',
-      'Status',
+      ...(!isExec ? ['Status'] : []),
       'Assignee',
       'Tags',
     ];
@@ -351,9 +379,12 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       tc.testSteps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
       tc.testData,
       tc.expectedResult,
+      ...(isExec
+        ? [tc.actualResult || '', tc.status, tc.defectId || '', tc.executedAt || '']
+        : []),
       tc.priority,
       tc.testType,
-      tc.status,
+      ...(!isExec ? [tc.status] : []),
       tc.assignee,
       tc.tags.join(', '),
     ]);
@@ -361,44 +392,61 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       activeSuiteId === 'ALL'
         ? 'all-suites'
         : suiteMap[activeSuiteId]?.name || 'test-suite';
-    return { headers, rows, fileLabel };
+    return {
+      headers,
+      rows,
+      fileLabel: isExec ? `${fileLabel}-execution-report` : `${fileLabel}-test-cases`,
+    };
   };
 
   const handleExportCsv = () => {
     const { headers, rows, fileLabel } = buildExportTable();
-    downloadFile(`${slugify(fileLabel)}-test-cases.csv`, toCsv(headers, rows), 'text/csv');
+    downloadFile(`${slugify(fileLabel)}.csv`, toCsv(headers, rows), 'text/csv');
   };
 
   const handleExportXlsx = () => {
     const { headers, rows, fileLabel } = buildExportTable();
-    void exportToXlsx(`${slugify(fileLabel)}-test-cases.xlsx`, 'Test Cases', headers, rows);
+    void exportToXlsx(
+      `${slugify(fileLabel)}.xlsx`,
+      workbenchMode === 'execution' ? 'Execution Report' : 'Test Cases',
+      headers,
+      rows
+    );
   };
 
   const handleExportPdf = () => {
     const { fileLabel } = buildExportTable();
-    const pdfHeaders = [
-      'ID',
-      'Test Case',
-      'Type',
-      'Priority',
-      'Status',
-      'Steps',
-      'Expected Result',
-    ];
-    const pdfRows = filteredCases.map((tc) => [
-      tc.testCaseId,
-      tc.testCaseDescription,
-      tc.testType,
-      tc.priority,
-      tc.status,
-      tc.testSteps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
-      tc.expectedResult,
-    ]);
-    const title =
+    const isExec = workbenchMode === 'execution';
+    const pdfHeaders = isExec
+      ? ['ID', 'Test Case', 'Priority', 'Status', 'Expected Result', 'Actual Result', 'Defect']
+      : ['ID', 'Test Case', 'Type', 'Priority', 'Status', 'Steps', 'Expected Result'];
+    const pdfRows = filteredCases.map((tc) =>
+      isExec
+        ? [
+            tc.testCaseId,
+            tc.testCaseDescription,
+            tc.priority,
+            tc.status,
+            tc.expectedResult,
+            tc.actualResult || '-',
+            tc.defectId || '-',
+          ]
+        : [
+            tc.testCaseId,
+            tc.testCaseDescription,
+            tc.testType,
+            tc.priority,
+            tc.status,
+            tc.testSteps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
+            tc.expectedResult,
+          ]
+    );
+    const baseTitle =
       activeSuiteId === 'ALL'
         ? 'TestBench — All Test Suites'
         : `TestBench — ${suiteMap[activeSuiteId]?.name || 'Test Suite'}`;
-    void exportToPdf(`${slugify(fileLabel)}-test-cases.pdf`, title, pdfHeaders, pdfRows);
+    const title = isExec ? `${baseTitle} (Execution Report)` : baseTitle;
+    void exportToPdf(`${slugify(fileLabel)}.pdf`, title, pdfHeaders, pdfRows);
   };
 
   const clearFilters = () => {
@@ -425,6 +473,32 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Design Mode / Execution Mode Toggle */}
+          <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+            <button
+              type="button"
+              onClick={() => setWorkbenchMode('design')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md transition ${
+                workbenchMode === 'design'
+                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <PenTool className="w-3.5 h-3.5" /> Design Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkbenchMode('execution')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md transition ${
+                workbenchMode === 'execution'
+                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <PlayCircle className="w-3.5 h-3.5" /> Execution Mode
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setBriefOpen(!briefOpen)}
@@ -548,6 +622,42 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Execution Mode Summary Strip */}
+      {workbenchMode === 'execution' && (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+            <div className="text-[11px] text-slate-500">Pass Rate</div>
+            <div className="text-lg font-bold font-mono text-emerald-500">
+              {statusSummary.passRate}%
+            </div>
+          </div>
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+            <div className="text-[11px] text-slate-500">Passed</div>
+            <div className="text-lg font-bold font-mono text-emerald-500">
+              {statusSummary.pass}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+            <div className="text-[11px] text-slate-500">Failed</div>
+            <div className="text-lg font-bold font-mono text-rose-500">
+              {statusSummary.fail}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+            <div className="text-[11px] text-slate-500">Blocked</div>
+            <div className="text-lg font-bold font-mono text-amber-500">
+              {statusSummary.blocked}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+            <div className="text-[11px] text-slate-500">Remaining</div>
+            <div className="text-lg font-bold font-mono text-slate-400">
+              {statusSummary.remaining}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Collapsible Generator Brief */}
       {briefOpen && (
@@ -867,6 +977,9 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                   <th className="px-3 py-3">Type</th>
                   <th className="px-3 py-3">Priority</th>
                   <th className="px-3 py-3">Status</th>
+                  {workbenchMode === 'execution' && (
+                    <th className="px-3 py-3">Actual Result &amp; Defect</th>
+                  )}
                   <th className="px-3 py-3 text-right">Row Controls</th>
                 </tr>
               </thead>
@@ -979,6 +1092,40 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                             ))}
                           </select>
                         </td>
+                        {workbenchMode === 'execution' && (
+                          <td className="px-3 py-3 align-top min-w-[220px] space-y-1.5">
+                            <input
+                              value={tc.actualResult || ''}
+                              onChange={(e) =>
+                                updateCaseField(tc.id, { actualResult: e.target.value })
+                              }
+                              placeholder="Enter actual result..."
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                value={tc.defectId || ''}
+                                onChange={(e) =>
+                                  updateCaseField(tc.id, { defectId: e.target.value })
+                                }
+                                placeholder="Defect ID (opt)"
+                                className="w-24 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[10px]"
+                              />
+                              {tc.status === 'Fail' && onLogBug && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onLogBug(tc, suiteMap[tc.suiteId]?.name || 'General')
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-500 text-[10px] font-semibold"
+                                  title="Open Bug Report Studio pre-filled with this failed case"
+                                >
+                                  <Bug className="w-3 h-3" /> Log Bug
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                         <td className="px-3 py-3 align-top text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-0.5">
                             {linkedTestCaseIds.has(tc.id) ? (
@@ -1044,7 +1191,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
 
                       {expanded && (
                         <tr className="bg-slate-50/70 dark:bg-slate-950/60">
-                          <td colSpan={8} className="px-6 py-4">
+                          <td colSpan={workbenchMode === 'execution' ? 9 : 8} className="px-6 py-4">
                             <div className="grid md:grid-cols-2 gap-4 text-xs">
                               <div className="space-y-2">
                                 <p>
@@ -1098,6 +1245,27 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                                 <p className="text-emerald-700 dark:text-emerald-300">
                                   <strong>Expected Result:</strong> {tc.expectedResult}
                                 </p>
+                                {workbenchMode === 'execution' && (
+                                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+                                    <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                                      Actual Result (Execution):
+                                    </label>
+                                    <textarea
+                                      rows={2}
+                                      value={tc.actualResult || ''}
+                                      onChange={(e) =>
+                                        updateCaseField(tc.id, { actualResult: e.target.value })
+                                      }
+                                      placeholder="Record observed actual behavior..."
+                                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                    />
+                                    {tc.executedAt && (
+                                      <p className="text-[10px] font-mono text-slate-400">
+                                        Last Executed: {new Date(tc.executedAt).toLocaleString()}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </td>

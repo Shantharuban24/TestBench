@@ -24,9 +24,21 @@ const REPRODUCIBILITIES: Reproducibility[] = [
   'Unable to Reproduce',
 ];
 
-export const BugReportStudio: React.FC = () => {
-  const [form, setForm] = useState<BugReportInput>(BUG_REPORT_PRESETS[0].data);
+interface BugReportStudioProps {
+  draftReport?: BugReportInput | null;
+}
+
+export const BugReportStudio: React.FC<BugReportStudioProps> = ({ draftReport }) => {
+  const [form, setForm] = useState<BugReportInput>(
+    () => draftReport || BUG_REPORT_PRESETS[0].data
+  );
   const [copied, setCopied] = useState(false);
+
+  React.useEffect(() => {
+    if (draftReport) {
+      setForm(draftReport);
+    }
+  }, [draftReport]);
 
   const report = useMemo(() => buildStructuredBugReport(form), [form]);
 

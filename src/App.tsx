@@ -18,6 +18,7 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import {
+  BugReportInput,
   GeneratedTestCase,
   ModuleId,
   RequirementItem,
@@ -110,6 +111,7 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [bugDraft, setBugDraft] = useState<BugReportInput | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [suites, setSuites] = useState<TestSuite[]>(() =>
@@ -181,6 +183,30 @@ export function App() {
     setRtmLinks((prev) =>
       prev.filter((l) => l.sourceTestId !== sourceIdOrTcId && l.testCaseId !== sourceIdOrTcId)
     );
+  };
+
+  const handleLogBugFromTestCase = (tc: GeneratedTestCase, suiteName: string) => {
+    setBugDraft({
+      title: `[${tc.testCaseId}] ${tc.testCaseDescription}`,
+      module: suiteName,
+      environment: 'QA / Staging',
+      buildVersion: 'Current Build',
+      severity: tc.priority === 'Critical' ? 'Critical' : tc.priority === 'High' ? 'Major' : 'Minor',
+      priority:
+        tc.priority === 'Critical'
+          ? 'P0 - Immediate'
+          : tc.priority === 'High'
+            ? 'P1 - High'
+            : 'P2 - Medium',
+      preconditions: tc.preconditions,
+      stepsToReproduce: tc.testSteps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
+      testData: tc.testData,
+      expectedResult: tc.expectedResult,
+      actualResult: tc.actualResult?.trim() || 'Test case failed during execution.',
+      reproducibility: 'Always',
+      attachments: tc.defectId ? `Ref: ${tc.defectId}` : '',
+    });
+    setActiveModule('bug-report');
   };
 
   const handleResetWorkspace = () => {
@@ -412,9 +438,10 @@ export function App() {
               }
               onSendToRtm={handleSendToRtm}
               onUnlinkFromRtm={handleUnlinkFromRtm}
+              onLogBug={handleLogBugFromTestCase}
             />
           )}
-          {activeModule === 'bug-report' && <BugReportStudio />}
+          {activeModule === 'bug-report' && <BugReportStudio draftReport={bugDraft} />}
           {activeModule === 'api-designer' && <ApiTestDesigner />}
           {activeModule === 'edge-cases' && <EdgeCaseExplorer />}
           {activeModule === 'risk-engine' && (
