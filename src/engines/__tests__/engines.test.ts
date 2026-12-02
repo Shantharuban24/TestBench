@@ -10,8 +10,23 @@ import {
 import { generateEdgeCases } from '../edgeCaseEngine';
 import { classifyRiskScore, evaluateRiskFeature } from '../riskEngine';
 import { computeRtmMetrics } from '../rtmEngine';
+import {
+  analyzeAutomationReadiness,
+  analyzeChangeImpact,
+  analyzeCoverageGaps,
+  analyzeRequirementIntelligence,
+} from '../intelligenceEngine';
 import { toCsv } from '../../utils/export';
-import { API_SPEC_PRESETS, BUG_REPORT_PRESETS, TEST_CASE_PRESETS } from '../../data/presets';
+import { validateWorkspaceJson } from '../../utils/workspaceValidation';
+import {
+  API_SPEC_PRESETS,
+  BUG_REPORT_PRESETS,
+  INITIAL_RISK_FEATURES,
+  INITIAL_RTM_LINKS,
+  INITIAL_RTM_REQUIREMENTS,
+  INITIAL_TEST_SUITES,
+  TEST_CASE_PRESETS,
+} from '../../data/presets';
 
 describe('Module 1: Smart Test Case Generator Engine', () => {
   it('generates test cases covering all 11 required test types', () => {
@@ -116,7 +131,7 @@ describe('Module 5: Risk-Based Testing Engine', () => {
   });
 });
 
-describe('Module 6: RTM Engine & CSV Export', () => {
+describe('Module 6: RTM Engine, CSV Security & Workspace Validation', () => {
   it('computes requirement coverage and pass rate accurately', () => {
     const metrics = computeRtmMetrics(
       [
@@ -156,8 +171,69 @@ describe('Module 6: RTM Engine & CSV Export', () => {
     expect(metrics.passRatePercent).toBe(100);
   });
 
-  it('escapes CSV cells with commas, quotes, and newlines per RFC 4180', () => {
-    const csv = toCsv(['Col1', 'Col2'], [['hello, "world"', 'line1\nline2']]);
-    expect(csv).toBe('Col1,Col2\r\n"hello, ""world""","line1\nline2"');
+  it('escapes CSV cells and neutralizes formula injection prefixes', () => {
+    const csv = toCsv(['Col1', 'Col2'], [['hello, "world"', '=SUM(A1:A2)']]);
+    expect(csv).toBe('Col1,Col2\r\n"hello, ""world""",\'=SUM(A1:A2)');
+  });
+
+  it('validates workspace JSON strictly and rejects malformed payloads', () => {
+    expect(validateWorkspaceJson('{bad').valid).toBe(false);
+    expect(validateWorkspaceJson('[]').valid).toBe(false);
+    expect(
+      validateWorkspaceJson(JSON.stringify({ testCases: [{ id: '1', testSteps: 'not-array' }] }))
+        .valid
+    ).toBe(false);
+    expect(
+      validateWorkspaceJson(
+        JSON.stringify({
+          version: 1,
+          suites: [{ id: 's1', name: 'Suite 1' }],
+          testCases: [
+            {
+              id: 'tc1',
+              testCaseId: 'TC-001',
+              testCaseDescription: 'Valid case',
+              testSteps: ['Step 1'],
+            },
+          ],
+        })
+      ).valid
+    ).toBe(true);
+  });
+});
+
+describe('Stage 4: Quality Intelligence Engines', () => {
+  it('detects ambiguity, coverage gaps, change impact, and automation readiness', () => {
+    const reqReport = analyzeRequirementIntelligence(
+      'Users should quickly upload a large file etc.'
+    );
+    expect(reqReport.ambiguityScore).toBeGreaterThan(30);
+    expect(reqReport.findings.length).toBeGreaterThan(2);
+
+    const cases = generateSmartTestCases(TEST_CASE_PRESETS[0].data, {
+      suiteId: 'suite-checkout',
+    });
+    const gaps = analyzeCoverageGaps(
+      INITIAL_TEST_SUITES,
+      cases,
+      INITIAL_RTM_REQUIREMENTS,
+      INITIAL_RTM_LINKS,
+      INITIAL_RISK_FEATURES
+    );
+    expect(gaps.uncoveredRequirements.length).toBe(1);
+    expect(gaps.executionAnalytics.totalCases).toBe(cases.length);
+
+    const impact = analyzeChangeImpact(
+      'promo checkout',
+      INITIAL_TEST_SUITES,
+      cases,
+      INITIAL_RTM_REQUIREMENTS,
+      INITIAL_RISK_FEATURES
+    );
+    expect(impact.regressionCases.length).toBeGreaterThan(0);
+
+    const auto = analyzeAutomationReadiness(cases);
+    expect(auto.length).toBe(cases.length);
+    expect(auto[0].readinessScore).toBeGreaterThan(0);
   });
 });

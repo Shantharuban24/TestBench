@@ -15,6 +15,7 @@ import {
   X,
   Download,
   Upload,
+  BrainCircuit,
 } from 'lucide-react';
 import {
   GeneratedTestCase,
@@ -34,12 +35,14 @@ import {
 } from './data/presets';
 import { generateSmartTestCases } from './engines/testCaseEngine';
 import { downloadFile } from './utils/export';
+import { validateWorkspaceJson } from './utils/workspaceValidation';
 import { SmartTestCaseGenerator } from './components/SmartTestCaseGenerator';
 import { BugReportStudio } from './components/BugReportStudio';
 import { ApiTestDesigner } from './components/ApiTestDesigner';
 import { EdgeCaseExplorer } from './components/EdgeCaseExplorer';
 import { RiskBasedEngine } from './components/RiskBasedEngine';
 import { RequirementTraceabilityMatrix } from './components/RequirementTraceabilityMatrix';
+import { QualityIntelligenceHub } from './components/QualityIntelligenceHub';
 import { AboutModal } from './components/AboutModal';
 
 const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ReactNode }[] = [
@@ -72,6 +75,11 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ReactNode }[] = [
     id: 'rtm',
     label: 'Traceability Matrix',
     icon: <GitMerge className="w-4 h-4" />,
+  },
+  {
+    id: 'intelligence',
+    label: 'Quality Intelligence',
+    icon: <BrainCircuit className="w-4 h-4" />,
   },
 ];
 
@@ -150,7 +158,7 @@ export function App() {
   const handleSendToRtm = (tc: GeneratedTestCase) => {
     const targetReqId = requirements[0]?.reqId || 'REQ-101';
     setRtmLinks((prev) => {
-      if (prev.some((l) => l.testCaseId === tc.testCaseId)) {
+      if (prev.some((l) => l.sourceTestId === tc.id)) {
         return prev;
       }
       return [
@@ -158,6 +166,7 @@ export function App() {
         {
           id: `link-${Date.now()}-${tc.testCaseId}-${Math.random().toString(36).slice(2, 6)}`,
           reqId: targetReqId,
+          sourceTestId: tc.id,
           testCaseId: tc.testCaseId,
           testCaseTitle: tc.testCaseDescription,
           testType: tc.testType,
@@ -168,8 +177,10 @@ export function App() {
     });
   };
 
-  const handleUnlinkFromRtm = (testCaseId: string) => {
-    setRtmLinks((prev) => prev.filter((l) => l.testCaseId !== testCaseId));
+  const handleUnlinkFromRtm = (sourceIdOrTcId: string) => {
+    setRtmLinks((prev) =>
+      prev.filter((l) => l.sourceTestId !== sourceIdOrTcId && l.testCaseId !== sourceIdOrTcId)
+    );
   };
 
   const handleResetWorkspace = () => {
@@ -202,19 +213,20 @@ export function App() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as WorkspaceBundle;
-        if (Array.isArray(parsed.suites)) setSuites(parsed.suites);
-        if (Array.isArray(parsed.testCases)) setTestCases(parsed.testCases);
-        if (Array.isArray(parsed.riskFeatures)) setRiskFeatures(parsed.riskFeatures);
-        if (Array.isArray(parsed.requirements)) setRequirements(parsed.requirements);
-        if (Array.isArray(parsed.rtmLinks)) setRtmLinks(parsed.rtmLinks);
-        setImportMessage('Workspace imported');
-        setTimeout(() => setImportMessage(null), 2500);
-      } catch {
-        setImportMessage('Invalid workspace JSON');
-        setTimeout(() => setImportMessage(null), 2500);
+      const result = validateWorkspaceJson(String(reader.result ?? ''), file.size);
+      if (!result.valid || !result.bundle) {
+        setImportMessage(result.error || 'Invalid workspace JSON');
+        setTimeout(() => setImportMessage(null), 3500);
+        return;
       }
+      const parsed = result.bundle;
+      if (Array.isArray(parsed.suites)) setSuites(parsed.suites);
+      if (Array.isArray(parsed.testCases)) setTestCases(parsed.testCases);
+      if (Array.isArray(parsed.riskFeatures)) setRiskFeatures(parsed.riskFeatures);
+      if (Array.isArray(parsed.requirements)) setRequirements(parsed.requirements);
+      if (Array.isArray(parsed.rtmLinks)) setRtmLinks(parsed.rtmLinks);
+      setImportMessage('Workspace imported');
+      setTimeout(() => setImportMessage(null), 2500);
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -395,7 +407,9 @@ export function App() {
               setSuites={setSuites}
               testCases={testCases}
               setTestCases={setTestCases}
-              linkedTestCaseIds={new Set(rtmLinks.map((l) => l.testCaseId))}
+              linkedTestCaseIds={
+                new Set(rtmLinks.map((l) => l.sourceTestId || l.testCaseId))
+              }
               onSendToRtm={handleSendToRtm}
               onUnlinkFromRtm={handleUnlinkFromRtm}
             />
@@ -412,6 +426,15 @@ export function App() {
               setRequirements={setRequirements}
               links={rtmLinks}
               setLinks={setRtmLinks}
+            />
+          )}
+          {activeModule === 'intelligence' && (
+            <QualityIntelligenceHub
+              suites={suites}
+              testCases={testCases}
+              requirements={requirements}
+              rtmLinks={rtmLinks}
+              riskFeatures={riskFeatures}
             />
           )}
         </main>

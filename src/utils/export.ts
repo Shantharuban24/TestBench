@@ -1,9 +1,10 @@
-import * as XLSX from 'xlsx';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 
 export function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  if (FORMULA_PREFIX_RE.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -58,12 +59,13 @@ export function slugify(text: string): string {
   );
 }
 
-export function exportToXlsx(
+export async function exportToXlsx(
   filename: string,
   sheetName: string,
   headers: string[],
   rows: unknown[][]
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const aoa = [headers, ...rows.map((r) => r.map((cell) => String(cell ?? '')))];
   const worksheet = XLSX.utils.aoa_to_sheet(aoa);
   worksheet['!cols'] = headers.map((h) => ({
@@ -74,12 +76,16 @@ export function exportToXlsx(
   XLSX.writeFile(workbook, filename);
 }
 
-export function exportToPdf(
+export async function exportToPdf(
   filename: string,
   title: string,
   headers: string[],
   rows: unknown[][]
-): void {
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   doc.setFontSize(14);
   doc.text(title, 40, 36);

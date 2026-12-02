@@ -4,7 +4,8 @@ export type ModuleId =
   | 'api-designer'
   | 'edge-cases'
   | 'risk-engine'
-  | 'rtm';
+  | 'rtm'
+  | 'intelligence';
 
 export type Priority = 'Critical' | 'High' | 'Medium' | 'Low';
 
@@ -211,6 +212,7 @@ export interface RequirementItem {
 export interface TraceabilityLink {
   id: string;
   reqId: string;
+  sourceTestId?: string;
   testCaseId: string;
   testCaseTitle: string;
   testType: TestCaseType | string;

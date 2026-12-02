@@ -299,7 +299,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
     filteredCases
       .filter((c) => idSet.has(c.id))
       .forEach((c) => {
-        onUnlinkFromRtm(c.testCaseId);
+        onUnlinkFromRtm(c.id);
       });
   };
 
@@ -371,7 +371,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
 
   const handleExportXlsx = () => {
     const { headers, rows, fileLabel } = buildExportTable();
-    exportToXlsx(`${slugify(fileLabel)}-test-cases.xlsx`, 'Test Cases', headers, rows);
+    void exportToXlsx(`${slugify(fileLabel)}-test-cases.xlsx`, 'Test Cases', headers, rows);
   };
 
   const handleExportPdf = () => {
@@ -398,7 +398,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       activeSuiteId === 'ALL'
         ? 'TestBench — All Test Suites'
         : `TestBench — ${suiteMap[activeSuiteId]?.name || 'Test Suite'}`;
-    exportToPdf(`${slugify(fileLabel)}-test-cases.pdf`, title, pdfHeaders, pdfRows);
+    void exportToPdf(`${slugify(fileLabel)}-test-cases.pdf`, title, pdfHeaders, pdfRows);
   };
 
   const clearFilters = () => {
@@ -981,10 +981,10 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                         </td>
                         <td className="px-3 py-3 align-top text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-0.5">
-                            {linkedTestCaseIds.has(tc.testCaseId) ? (
+                            {linkedTestCaseIds.has(tc.id) ? (
                               <button
                                 type="button"
-                                onClick={() => onUnlinkFromRtm(tc.testCaseId)}
+                                onClick={() => onUnlinkFromRtm(tc.id)}
                                 title="Unlink from RTM"
                                 className="p-1.5 rounded text-emerald-500 hover:text-rose-500 hover:bg-rose-500/10"
                               >
