@@ -362,9 +362,9 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
       'Test Data',
       'Expected Result',
       ...(isExec ? ['Actual Result', 'Execution Status', 'Defect ID', 'Executed At'] : []),
+      ...(!isExec ? [] : []),
       'Priority',
       'Test Type',
-      ...(!isExec ? ['Status'] : []),
       'Assignee',
       'Tags',
     ];
@@ -384,7 +384,6 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
         : []),
       tc.priority,
       tc.testType,
-      ...(!isExec ? [tc.status] : []),
       tc.assignee,
       tc.tags.join(', '),
     ]);
@@ -418,17 +417,17 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
     const { fileLabel } = buildExportTable();
     const isExec = workbenchMode === 'execution';
     const pdfHeaders = isExec
-      ? ['ID', 'Test Case', 'Priority', 'Status', 'Expected Result', 'Actual Result', 'Defect']
-      : ['ID', 'Test Case', 'Type', 'Priority', 'Status', 'Steps', 'Expected Result'];
+      ? ['ID', 'Test Case', 'Priority', 'Expected Result', 'Actual Result', 'Status', 'Defect']
+      : ['ID', 'Test Case', 'Type', 'Priority', 'Steps', 'Expected Result'];
     const pdfRows = filteredCases.map((tc) =>
       isExec
         ? [
             tc.testCaseId,
             tc.testCaseDescription,
             tc.priority,
-            tc.status,
             tc.expectedResult,
             tc.actualResult || '-',
+            tc.status,
             tc.defectId || '-',
           ]
         : [
@@ -436,7 +435,6 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
             tc.testCaseDescription,
             tc.testType,
             tc.priority,
-            tc.status,
             tc.testSteps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
             tc.expectedResult,
           ]
@@ -976,9 +974,11 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                   <th className="px-3 py-3">Test Case &amp; Scenario</th>
                   <th className="px-3 py-3">Type</th>
                   <th className="px-3 py-3">Priority</th>
-                  <th className="px-3 py-3">Status</th>
                   {workbenchMode === 'execution' && (
-                    <th className="px-3 py-3">Actual Result &amp; Defect</th>
+                    <>
+                      <th className="px-3 py-3">Actual Result &amp; Defect</th>
+                      <th className="px-3 py-3">Status</th>
+                    </>
                   )}
                   <th className="px-3 py-3 text-right">Row Controls</th>
                 </tr>
@@ -1077,54 +1077,58 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="px-3 py-3 align-top whitespace-nowrap">
-                          <select
-                            value={tc.status}
-                            onChange={(e) =>
-                              updateCaseField(tc.id, { status: e.target.value as TestCaseStatus })
-                            }
-                            className={`px-2 py-1 rounded text-[11px] font-medium border cursor-pointer ${STATUS_SELECT_STYLE[tc.status]}`}
-                          >
-                            {ALL_STATUSES.map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
                         {workbenchMode === 'execution' && (
-                          <td className="px-3 py-3 align-top min-w-[220px] space-y-1.5">
-                            <input
-                              value={tc.actualResult || ''}
-                              onChange={(e) =>
-                                updateCaseField(tc.id, { actualResult: e.target.value })
-                              }
-                              placeholder="Enter actual result..."
-                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
-                            />
-                            <div className="flex items-center gap-1.5">
+                          <>
+                            <td className="px-3 py-3 align-top min-w-[220px] space-y-1.5">
                               <input
-                                value={tc.defectId || ''}
+                                value={tc.actualResult || ''}
                                 onChange={(e) =>
-                                  updateCaseField(tc.id, { defectId: e.target.value })
+                                  updateCaseField(tc.id, { actualResult: e.target.value })
                                 }
-                                placeholder="Defect ID (opt)"
-                                className="w-24 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[10px]"
+                                placeholder="Enter actual result..."
+                                className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
                               />
-                              {tc.status === 'Fail' && onLogBug && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onLogBug(tc, suiteMap[tc.suiteId]?.name || 'General')
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  value={tc.defectId || ''}
+                                  onChange={(e) =>
+                                    updateCaseField(tc.id, { defectId: e.target.value })
                                   }
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-500 text-[10px] font-semibold"
-                                  title="Open Bug Report Studio pre-filled with this failed case"
-                                >
-                                  <Bug className="w-3 h-3" /> Log Bug
-                                </button>
-                              )}
-                            </div>
-                          </td>
+                                  placeholder="Defect ID (opt)"
+                                  className="w-24 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[10px]"
+                                />
+                                {tc.status === 'Fail' && onLogBug && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onLogBug(tc, suiteMap[tc.suiteId]?.name || 'General')
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-500 text-[10px] font-semibold"
+                                    title="Open Bug Report Studio pre-filled with this failed case"
+                                  >
+                                    <Bug className="w-3 h-3" /> Log Bug
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 align-top whitespace-nowrap">
+                              <select
+                                value={tc.status}
+                                onChange={(e) =>
+                                  updateCaseField(tc.id, {
+                                    status: e.target.value as TestCaseStatus,
+                                  })
+                                }
+                                className={`px-2 py-1 rounded text-[11px] font-medium border cursor-pointer ${STATUS_SELECT_STYLE[tc.status]}`}
+                              >
+                                {ALL_STATUSES.map((s) => (
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </>
                         )}
                         <td className="px-3 py-3 align-top text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-0.5">
@@ -1191,7 +1195,7 @@ export const SmartTestCaseGenerator: React.FC<SmartTestCaseGeneratorProps> = ({
 
                       {expanded && (
                         <tr className="bg-slate-50/70 dark:bg-slate-950/60">
-                          <td colSpan={workbenchMode === 'execution' ? 9 : 8} className="px-6 py-4">
+                          <td colSpan={workbenchMode === 'execution' ? 9 : 7} className="px-6 py-4">
                             <div className="grid md:grid-cols-2 gap-4 text-xs">
                               <div className="space-y-2">
                                 <p>

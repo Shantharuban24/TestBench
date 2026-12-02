@@ -28,7 +28,8 @@ test.describe('TestBench Critical E2E Workflows', () => {
     await expect(stepsBox).toHaveValue('Step A\nStep B');
     await page.getByRole('button', { name: /Save Changes/i }).click();
 
-    // 5. Change execution status inline
+    // 5. Switch to Execution Mode & change execution status inline
+    await page.getByRole('button', { name: /Execution Mode/i }).click();
     const statusSelect = page.locator('tbody tr').first().locator('select').nth(1);
     await statusSelect.selectOption('Pass');
     await expect(statusSelect).toHaveValue('Pass');
@@ -48,6 +49,7 @@ test.describe('TestBench Critical E2E Workflows', () => {
     // 10. Verify persistence after reload
     await page.reload();
     await page.getByRole('button', { name: /E2E Auth Suite \(1\)/i }).click();
+    await page.getByRole('button', { name: /Execution Mode/i }).click();
     await expect(page.locator('tbody tr').first().locator('select').nth(1)).toHaveValue('Pass');
     expect(errors).toEqual([]);
   });
